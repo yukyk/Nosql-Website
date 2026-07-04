@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const path = require('path');
 
 const express = require('express');
@@ -19,7 +21,7 @@ app.use(bodyParser.urlencoded({ extended: false }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.use((req, res, next) => {
-  User.findById('5bab316ce0a7c75f783cb8a8')
+  User.findById(process.env.DEFAULT_USER_ID)
     .then(user => {
       req.user = user;
       next();
@@ -33,22 +35,26 @@ app.use(shopRoutes);
 app.use(errorController.get404);
 
 mongoose
-  .connect(
-    'mongodb+srv://maximilian:9u4biljMQc4jjqbe@cluster0-ntrwp.mongodb.net/shop?retryWrites=true'
-  )
+  .connect(process.env.MONGO_URI)
   .then(result => {
-    User.findOne().then(user => {
-      if (!user) {
-        const user = new User({
-          name: 'Max',
-          email: 'max@test.com',
-          cart: {
-            items: []
-          }
-        });
-        user.save();
-      }
-    });
+    return User.findOne();
+  })
+  .then(user => {
+    if (!user) {
+      const newUser = new User({
+        name: 'Max',
+        email: 'max@test.com',
+        cart: {
+          items: []
+        }
+      });
+      return newUser.save();
+    }
+    return user;
+  })
+  .then(user => {
+    process.env.DEFAULT_USER_ID = user._id.toString();
+    console.log('Default user ID:', user._id.toString());
     app.listen(3000);
   })
   .catch(err => {
